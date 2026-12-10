@@ -1,30 +1,34 @@
 import { useState, useEffect, useCallback } from "react";
 
 // ─── THEME & GLOBALS ────────────────────────────────────────────────────────
-const theme = {
-  bg: "#0A0A0F",
-  surface: "#13131A",
-  card: "#1C1C27",
-  border: "#2A2A3A",
-  accent: "#4F8EF7",
-  accentSoft: "#1E3560",
-  success: "#2DD4A0",
-  warning: "#F7A94F",
-  danger: "#F75F5F",
-  textPrimary: "#F0F0F8",
-  textSecondary: "#8888A8",
-  textMuted: "#555570",
+const palettes = {
+  dark: {
+    bg: "#0F0F16", surface: "#1A1A24", card: "#242434", border: "#44445C",
+    accent: "#6AA2FF", accentSoft: "#1E3560", success: "#2DD4A0", warning: "#F7A94F", danger: "#FF7070",
+    textPrimary: "#FFFFFF", textSecondary: "#B4B4CC", textMuted: "#9A9AB8",
+  },
+  light: {
+    bg: "#F2F2F7", surface: "#FFFFFF", card: "#FFFFFF", border: "#B8B8C8",
+    accent: "#1F5FD9", accentSoft: "#DCE8FF", success: "#0E8F68", warning: "#B45309", danger: "#D32F2F",
+    textPrimary: "#111118", textSecondary: "#44445C", textMuted: "#5E5E78",
+  },
 };
 
-const css = `
+// ponytail: objeto mutável trocado no render do App (evita Context em ~100 usos de theme.x); migrar p/ CSS vars se precisar de memo.
+const theme = { ...palettes.dark };
+
+const buildCss = () => `
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body, #root { height: 100%; background: ${theme.bg}; color: ${theme.textPrimary}; font-family: 'DM Sans', sans-serif; }
+  html, body, #root { height: 100%; background: ${theme.bg}; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; }
   ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: ${theme.border}; border-radius: 2px; }
 
   .app { max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
   
+  /* Texto da status bar do iOS é sempre branco (black-translucent): no tema claro precisa de fundo escuro atrás */
+  .status-bar-band { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: ${palettes.dark.bg}; z-index: 300; }
+
   /* NAV */
   .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px;
     background: ${theme.surface}; border-top: 1px solid ${theme.border}; display: flex; z-index: 100;
@@ -33,13 +37,13 @@ const css = `
     cursor: pointer; transition: all .2s; border: none; background: none; color: ${theme.textMuted}; }
   .nav-item.active { color: ${theme.accent}; }
   .nav-item svg { width: 22px; height: 22px; }
-  .nav-label { font-size: 10px; font-weight: 500; letter-spacing: .3px; }
+  .nav-label { font-size: 11px; font-weight: 600; letter-spacing: .3px; }
 
   /* HEADER */
   .header { padding: 56px 20px 16px; display: flex; align-items: center; justify-content: space-between; }
   .header-title { font-size: 22px; font-weight: 700; letter-spacing: -.5px; }
   .header-sub { font-size: 13px; color: ${theme.textSecondary}; margin-top: 2px; }
-  .header-badge { background: ${theme.accentSoft}; color: ${theme.accent}; font-size: 11px; font-weight: 600;
+  .header-badge { background: ${theme.accentSoft}; color: ${theme.accent}; font-size: 12px; font-weight: 600;
     padding: 4px 10px; border-radius: 20px; }
 
   /* CONTENT */
@@ -53,13 +57,13 @@ const css = `
   .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .metric-card { background: ${theme.card}; border: 1px solid ${theme.border}; border-radius: 14px; padding: 14px; transition: border-color .15s; }
   .metric-card[style*="cursor: pointer"]:active { border-color: ${theme.accent}; }
-  .metric-label { font-size: 11px; color: ${theme.textSecondary}; font-weight: 500; letter-spacing: .3px; text-transform: uppercase; margin-bottom: 6px; }
+  .metric-label { font-size: 12px; color: ${theme.textSecondary}; font-weight: 500; letter-spacing: .3px; text-transform: uppercase; margin-bottom: 6px; }
   .metric-value { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; color: ${theme.textPrimary}; line-height: 1; }
   .metric-value.accent { color: ${theme.accent}; }
   .metric-value.success { color: ${theme.success}; }
   .metric-value.warning { color: ${theme.warning}; }
   .metric-value.danger { color: ${theme.danger}; }
-  .metric-sub { font-size: 11px; color: ${theme.textMuted}; margin-top: 4px; }
+  .metric-sub { font-size: 12px; color: ${theme.textMuted}; margin-top: 4px; }
 
   /* PROGRESS BAR */
   .progress-wrap { margin: 6px 0 2px; }
@@ -80,7 +84,7 @@ const css = `
   .list-sub { font-size: 12px; color: ${theme.textSecondary}; margin-top: 2px; }
   .list-right { text-align: right; flex-shrink: 0; }
   .list-value { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; }
-  .list-value-sub { font-size: 11px; color: ${theme.textMuted}; margin-top: 2px; }
+  .list-value-sub { font-size: 12px; color: ${theme.textMuted}; margin-top: 2px; }
 
   /* ALERT ITEMS */
   .alert-item { border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
@@ -111,17 +115,17 @@ const css = `
   .form-label { font-size: 12px; font-weight: 600; color: ${theme.textSecondary}; text-transform: uppercase;
     letter-spacing: .5px; margin-bottom: 6px; display: block; }
   .form-input { width: 100%; background: ${theme.card}; border: 1px solid ${theme.border}; border-radius: 12px;
-    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', sans-serif; font-size: 15px;
+    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 15px;
     outline: none; transition: border-color .2s; -webkit-appearance: none; }
   .form-input:focus { border-color: ${theme.accent}; }
   .form-input::placeholder { color: ${theme.textMuted}; }
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .form-select { width: 100%; background: ${theme.card}; border: 1px solid ${theme.border}; border-radius: 12px;
-    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', sans-serif; font-size: 15px;
+    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 15px;
     outline: none; -webkit-appearance: none; cursor: pointer; }
 
   /* BUTTONS */
-  .btn { width: 100%; padding: 14px; border-radius: 14px; border: none; font-family: 'DM Sans', sans-serif;
+  .btn { width: 100%; padding: 14px; border-radius: 14px; border: none; font-family: 'DM Sans', -apple-system, system-ui, sans-serif;
     font-size: 15px; font-weight: 600; cursor: pointer; transition: all .15s; }
   .btn-primary { background: ${theme.accent}; color: #fff; }
   .btn-primary:active { transform: scale(.98); }
@@ -182,6 +186,18 @@ const useStorage = (key, initial) => {
     localStorage.setItem(key, JSON.stringify(next));
   }, [key, val]);
   return [val, set];
+};
+
+const useSystemDark = () => {
+  const query = "(prefers-color-scheme: dark)";
+  const [dark, setDark] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return dark;
 };
 
 // ─── UTILS ──────────────────────────────────────────────────────────────────
@@ -409,32 +425,32 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <div className="metric-label" style={{ marginBottom: 0 }}>Combustível</div>
             {lastPricePerLiter > 0 && (
-              <div style={{ fontSize: 11, color: theme.textMuted }}>R$ {lastPricePerLiter.toFixed(3).replace(".", ",")} /L · {formatKmL(avgKmL)} km/L</div>
+              <div style={{ fontSize: 12, color: theme.textMuted }}>R$ {lastPricePerLiter.toFixed(3).replace(".", ",")} /L · {formatKmL(avgKmL)} km/L</div>
             )}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 11, color: theme.textSecondary, marginBottom: 3 }}>Litros estimados</div>
+              <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Litros estimados</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500 }}>{estimatedLiters.toFixed(2).replace(".", ",")} L</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: theme.textSecondary, marginBottom: 3 }}>Custo estimado</div>
+              <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Custo estimado</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500 }}>{fmt.brl(estimatedCost)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: theme.textSecondary, marginBottom: 3 }}>Abastecido</div>
+              <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Abastecido</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: theme.warning }}>{fmt.brl(totalFuelCost)}</div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: theme.textSecondary, marginBottom: 3 }}>Saldo anterior</div>
+              <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Saldo anterior</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: prevBalance >= 0 ? theme.success : theme.danger }}>{fmt.brl(prevBalance)}</div>
             </div>
           </div>
 
           <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <div style={{ fontSize: 11, color: theme.textSecondary, marginBottom: 2 }}>{isClosed ? "Saldo confirmado" : "Saldo do mês"}</div>
+              <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 2 }}>{isClosed ? "Saldo confirmado" : "Saldo do mês"}</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 22, fontWeight: 700, color: balanceColor }}>
                 {displayBalance >= 0 ? "+" : ""}{fmt.brl(displayBalance)}
               </div>
@@ -513,7 +529,7 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
                   ["Saldo anterior", fmt.brl(prevBalance)],
                 ].map(([label, val]) => (
                   <div key={label}>
-                    <div style={{ fontSize: 11, color: theme.textSecondary }}>{label}</div>
+                    <div style={{ fontSize: 12, color: theme.textSecondary }}>{label}</div>
                     <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 14, marginTop: 2 }}>{val}</div>
                   </div>
                 ))}
@@ -1181,7 +1197,7 @@ const Expenses = ({ expenses, setExpenses, vehicles, currentVehicleId, maintenan
 };
 
 // ─── CONFIGURAÇÕES ────────────────────────────────────────────────────────────
-const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, setMonthBalances, exportData, importData }) => {
+const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, setMonthBalances, exportData, importData, themeMode, setThemeMode }) => {
   const [modalVehicle, setModalVehicle] = useState(false);
   const [editVehicle, setEditVehicle] = useState(null);
   const [form, setForm] = useState({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "" });
@@ -1220,6 +1236,12 @@ const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId
         <div className="header-title">Configurações</div>
       </div>
       <div className="content">
+        <div className="section-title">Tema</div>
+        <div className="tab-row">
+          {[["dark", "Escuro"], ["light", "Claro"], ["auto", "Auto"]].map(([mode, label]) => (
+            <div key={mode} className={`tab ${themeMode === mode ? "active" : ""}`} onClick={() => setThemeMode(mode)}>{label}</div>
+          ))}
+        </div>
         <div className="section-title">Veículos</div>
         {vehicles.map(v => (
           <div key={v.id} className="list-item">
@@ -1328,6 +1350,14 @@ export default function App() {
   const [alerts, setAlerts] = useStorage("alerts", []);
   const [expenses, setExpenses] = useStorage("expenses", []);
   const [monthBalances, setMonthBalances] = useStorage("monthBalances", {});
+  const [themeMode, setThemeMode] = useStorage("themeMode", "auto");
+  const systemDark = useSystemDark();
+  const resolvedTheme = themeMode === "auto" ? (systemDark ? "dark" : "light") : themeMode;
+  Object.assign(theme, palettes[resolvedTheme]);
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", theme.bg);
+    document.documentElement.style.colorScheme = resolvedTheme;
+  }, [resolvedTheme]);
   const [setupModal, setSetupModal] = useState(false);
   const [setupForm, setSetupForm] = useState({ name: "", model: "", year: "", currentKm: "", avgKmL: "" });
 
@@ -1387,11 +1417,12 @@ export default function App() {
     { key: "expenses", icon: "wallet", label: "Despesas" },
   ];
 
-  const props = { vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, trips, setTrips, fuels, setFuels, maintenances, setMaintenances, alerts, setAlerts, expenses, setExpenses, setTab, monthBalances, setMonthBalances, exportData, importData };
+  const props = { vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, trips, setTrips, fuels, setFuels, maintenances, setMaintenances, alerts, setAlerts, expenses, setExpenses, setTab, monthBalances, setMonthBalances, exportData, importData, themeMode, setThemeMode };
 
   return (
     <>
-      <style>{css}</style>
+      <style>{buildCss()}</style>
+      {resolvedTheme === "light" && <div className="status-bar-band"/>}
       <div className="app">
         {tab === "dashboard" && <Dashboard {...props}/>}
         {tab === "trips" && <Trips {...props}/>}
