@@ -215,6 +215,11 @@ const fmt = {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+// Data desc; no empate, km final desc (se houver); por fim o último lançado primeiro.
+// O reverse antes do sort estável inverte a ordem de inserção dos empates.
+const maisRecentesPrimeiro = (lista) =>
+  [...lista].reverse().sort((a, b) => b.date.localeCompare(a.date) || (+b.kmFinal || 0) - (+a.kmFinal || 0));
+
 const MEDIA_PADRAO_KM_L = 11;
 
 // Aceita vírgula ou ponto, 1 casa decimal. Inválido retorna 0.
@@ -313,9 +318,9 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
   const totalExpenses = monthExpenses.reduce((a, e) => a + +e.value, 0);
 
   // Último preço/litro de todos os abastecimentos do veículo até esse mês
-  const allFuelsUpToMonth = fuels
-    .filter(f => f.vehicleId === currentVehicleId && fmt.monthKey(f.date) <= month)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const allFuelsUpToMonth = maisRecentesPrimeiro(
+    fuels.filter(f => f.vehicleId === currentVehicleId && fmt.monthKey(f.date) <= month)
+  );
   const lastPricePerLiter = allFuelsUpToMonth.length ? +allFuelsUpToMonth[0].pricePerLiter : 0;
 
   // Mês fechado usa a média padrão gravada no fechamento, para não mudar ao editar o veículo
@@ -497,7 +502,7 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
         {monthTrips.length > 0 && (
           <>
             <div className="section-title">Últimos percursos</div>
-            {monthTrips.slice(-3).reverse().map(t => (
+            {maisRecentesPrimeiro(monthTrips).slice(0, 3).map(t => (
               <div key={t.id} className="list-item">
                 <div className="list-icon" style={{ background: theme.accentSoft }}><Icon name="route" size={16}/></div>
                 <div className="list-main">
@@ -569,7 +574,7 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
   const months = [...new Set(trips.filter(t => t.vehicleId === currentVehicleId).map(t => fmt.monthKey(t.date)))].sort().reverse();
   const allMonths = months.length ? months : [fmt.nowMonth()];
 
-  const monthTrips = trips.filter(t => t.vehicleId === currentVehicleId && fmt.monthKey(t.date) === month).sort((a, b) => b.date.localeCompare(a.date));
+  const monthTrips = maisRecentesPrimeiro(trips.filter(t => t.vehicleId === currentVehicleId && fmt.monthKey(t.date) === month));
   const totalKm = monthTrips.reduce((a, t) => a + (t.kmFinal - t.kmInitial), 0);
 
   const openNew = () => { setEditingId(null); setForm({ date: fmt.today(), kmInitial: "", kmFinal: "", destination: "", avgKmL: "" }); setModal(true); };
@@ -701,7 +706,7 @@ const Fuels = ({ fuels, setFuels, vehicles, currentVehicleId }) => {
   const months = [...new Set(fuels.filter(f => f.vehicleId === currentVehicleId).map(f => fmt.monthKey(f.date)))].sort().reverse();
   const allMonths = months.length ? months : [fmt.nowMonth()];
 
-  const monthFuels = fuels.filter(f => f.vehicleId === currentVehicleId && fmt.monthKey(f.date) === month).sort((a, b) => b.date.localeCompare(a.date));
+  const monthFuels = maisRecentesPrimeiro(fuels.filter(f => f.vehicleId === currentVehicleId && fmt.monthKey(f.date) === month));
   const totalCost = monthFuels.reduce((a, f) => a + +f.total, 0);
   const totalLiters = monthFuels.reduce((a, f) => a + +f.liters, 0);
 
@@ -826,7 +831,7 @@ const Maintenance = ({ maintenances, setMaintenances, alerts, setAlerts, vehicle
   const vehicle = vehicles.find(v => v.id === currentVehicleId);
   const currentKm = vehicle?.currentKm || 0;
 
-  const vMaintenances = maintenances.filter(m => m.vehicleId === currentVehicleId).sort((a, b) => b.date.localeCompare(a.date));
+  const vMaintenances = maisRecentesPrimeiro(maintenances.filter(m => m.vehicleId === currentVehicleId));
   const vAlerts = alerts.filter(a => a.vehicleId === currentVehicleId);
 
   const openNewM = () => { setEditingMaintId(null); setFormM({ date: fmt.today(), km: "", type: "", value: "", notes: "" }); setModalMaint(true); };
@@ -1027,7 +1032,7 @@ const Expenses = ({ expenses, setExpenses, vehicles, currentVehicleId, maintenan
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   const vehicle = vehicles.find(v => v.id === currentVehicleId);
-  const vExpenses = expenses.filter(e => e.vehicleId === currentVehicleId).sort((a, b) => b.date.localeCompare(a.date));
+  const vExpenses = maisRecentesPrimeiro(expenses.filter(e => e.vehicleId === currentVehicleId));
 
   const types = [
     { key: "seguro", label: "Seguro", icon: "🛡️" },
