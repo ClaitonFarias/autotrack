@@ -20,6 +20,7 @@ const theme = { ...palettes.dark };
 const buildCss = () => `
   @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overflow-x: hidden; }
   html, body, #root { height: 100%; background: ${theme.bg}; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; }
   ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: ${theme.border}; border-radius: 2px; }
@@ -93,7 +94,7 @@ const buildCss = () => `
   .alert-danger { background: rgba(247,95,95,.08); border: 1px solid rgba(247,95,95,.25); }
 
   /* FAB */
-  .fab { position: fixed; bottom: 88px; right: calc(50% - 215px + 16px); width: 52px; height: 52px;
+  .fab { position: fixed; bottom: 88px; right: max(16px, calc(50% - 215px + 16px)); width: 52px; height: 52px;
     background: ${theme.accent}; border-radius: 16px; border: none; cursor: pointer;
     display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 20px rgba(79,142,247,.4);
     transition: transform .15s, box-shadow .15s; z-index: 99; }
@@ -115,13 +116,13 @@ const buildCss = () => `
   .form-label { font-size: 12px; font-weight: 600; color: ${theme.textSecondary}; text-transform: uppercase;
     letter-spacing: .5px; margin-bottom: 6px; display: block; }
   .form-input { width: 100%; background: ${theme.card}; border: 1px solid ${theme.border}; border-radius: 12px;
-    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 15px;
+    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 16px;
     outline: none; transition: border-color .2s; -webkit-appearance: none; }
   .form-input:focus { border-color: ${theme.accent}; }
   .form-input::placeholder { color: ${theme.textMuted}; }
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .form-select { width: 100%; background: ${theme.card}; border: 1px solid ${theme.border}; border-radius: 12px;
-    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 15px;
+    padding: 12px 14px; color: ${theme.textPrimary}; font-family: 'DM Sans', -apple-system, system-ui, sans-serif; font-size: 16px;
     outline: none; -webkit-appearance: none; cursor: pointer; }
 
   /* BUTTONS */
