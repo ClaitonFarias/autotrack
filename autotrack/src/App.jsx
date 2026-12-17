@@ -574,9 +574,14 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
   const openNew = () => { setEditingId(null); setForm({ date: fmt.today(), kmInitial: "", kmFinal: "", destination: "", avgKmL: "" }); setModal(true); };
   const openEdit = (t) => { setEditingId(t.id); setForm({ date: t.date, kmInitial: String(t.kmInitial), kmFinal: String(t.kmFinal), destination: t.destination || "", avgKmL: t.avgKmL ? String(t.avgKmL).replace(".", ",") : "" }); setModal(true); };
 
-  const updateKmAuto = (allTrips) => {
-    const maxKm = Math.max(...allTrips.filter(t => t.vehicleId === currentVehicleId).map(t => t.kmFinal), 0);
-    if (maxKm > 0) setVehicles(prev => prev.map(v => v.id === currentVehicleId && maxKm > (v.currentKm || 0) ? { ...v, currentKm: maxKm } : v));
+  const maxKmFinal = (allTrips) => Math.max(...allTrips.filter(t => t.vehicleId === currentVehicleId).map(t => t.kmFinal), 0);
+
+  // O km atual acompanha o maior km final dos percursos. Só desce se ele era o valor definido pelo percurso editado/removido (preserva hodômetro ajustado manualmente).
+  const updateKmAuto = (previousTrips, updatedTrips) => {
+    const previousMax = maxKmFinal(previousTrips);
+    const newMax = maxKmFinal(updatedTrips);
+    if (!newMax) return;
+    setVehicles(prev => prev.map(v => v.id === currentVehicleId && (newMax > (v.currentKm || 0) || v.currentKm === previousMax) ? { ...v, currentKm: newMax } : v));
   };
 
   const save = () => {
@@ -589,7 +594,7 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
       updated = [...trips, { ...parsed, id: uid(), vehicleId: currentVehicleId }];
     }
     setTrips(updated);
-    updateKmAuto(updated);
+    updateKmAuto(trips, updated);
     setModal(false);
     setEditingId(null);
     setForm({ date: fmt.today(), kmInitial: "", kmFinal: "", destination: "", avgKmL: "" });
@@ -598,7 +603,7 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
   const remove = (id) => {
     const updated = trips.filter(t => t.id !== id);
     setTrips(updated);
-    updateKmAuto(updated);
+    updateKmAuto(trips, updated);
   };
 
   return (
