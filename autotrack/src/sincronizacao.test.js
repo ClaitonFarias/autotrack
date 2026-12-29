@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, ESTADO } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, ESTADO } from "./sincronizacao.js";
 
 const doc = (valor, atualizadoEm) => ({ valor, atualizadoEm });
 
@@ -82,4 +82,11 @@ test("mensagem de login: código conhecido e desconhecido", () => {
 test("estado sem confirmação do servidor: com rede aguarda, sem rede é offline", () => {
   assert.equal(estadoSemConfirmacaoDoServidor(true), ESTADO.SINCRONIZANDO);
   assert.equal(estadoSemConfirmacaoDoServidor(false), ESTADO.OFFLINE);
+});
+
+test("reavaliação: offline com rede vira sincronizando; demais estados ficam", () => {
+  assert.equal(estadoAoReavaliarRede(ESTADO.OFFLINE, true), ESTADO.SINCRONIZANDO);
+  assert.equal(estadoAoReavaliarRede(ESTADO.OFFLINE, false), ESTADO.OFFLINE);
+  assert.equal(estadoAoReavaliarRede(ESTADO.SINCRONIZADO, true), ESTADO.SINCRONIZADO);
+  assert.equal(estadoAoReavaliarRede(ESTADO.ERRO, true), ESTADO.ERRO);
 });

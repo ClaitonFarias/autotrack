@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, setDoc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase.js";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, ESTADO } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, ESTADO } from "./sincronizacao.js";
 
 export { ESTADO };
 
@@ -130,8 +130,18 @@ export const useConta = () => {
       encerrarSincronizacao = iniciarSincronizacao(user.uid);
     });
     const aoPerderRede = () => uidAtual && setEstado(ESTADO.OFFLINE);
+    // iOS standalone pode reabrir com estado velho: reavalia ao voltar rede/foco
+    const aoReavaliarRede = () => uidAtual && setEstado((atual) => estadoAoReavaliarRede(atual, navigator.onLine));
     window.addEventListener("offline", aoPerderRede);
-    return () => { window.removeEventListener("offline", aoPerderRede); encerrarSincronizacao(); encerrarAuth(); };
+    window.addEventListener("online", aoReavaliarRede);
+    document.addEventListener("visibilitychange", aoReavaliarRede);
+    return () => {
+      window.removeEventListener("offline", aoPerderRede);
+      window.removeEventListener("online", aoReavaliarRede);
+      document.removeEventListener("visibilitychange", aoReavaliarRede);
+      encerrarSincronizacao();
+      encerrarAuth();
+    };
   }, []);
 
   const entrar = async (email, senha) => {

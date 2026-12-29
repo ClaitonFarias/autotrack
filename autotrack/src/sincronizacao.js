@@ -70,3 +70,6 @@ export const ESTADO = { LOCAL: "local", SINCRONIZANDO: "sincronizando", SINCRONI
 
 // Snapshot só do cache não prova falta de rede: com rede, o servidor ainda vai confirmar
 export const estadoSemConfirmacaoDoServidor = (online) => (online ? ESTADO.SINCRONIZANDO : ESTADO.OFFLINE);
+
+export const estadoAoReavaliarRede = (atual, online) =>
+  atual === ESTADO.OFFLINE && online ? ESTADO.SINCRONIZANDO : atual;
