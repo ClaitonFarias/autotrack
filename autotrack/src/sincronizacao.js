@@ -73,3 +73,7 @@ export const estadoSemConfirmacaoDoServidor = (online) => (online ? ESTADO.SINCR
 
 export const estadoAoReavaliarRede = (atual, online) =>
   atual === ESTADO.OFFLINE && online ? ESTADO.SINCRONIZANDO : atual;
+
+// Offline só com evidência de rede: sem rede ou "unavailable" do Firestore; outros erros são erro de verdade
+export const estadoAoFalharListener = (codigo, online) =>
+  !online || codigo === "unavailable" ? ESTADO.OFFLINE : ESTADO.ERRO;

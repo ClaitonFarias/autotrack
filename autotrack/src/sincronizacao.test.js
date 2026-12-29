@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, ESTADO } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, estadoAoFalharListener, ESTADO } from "./sincronizacao.js";
 
 const doc = (valor, atualizadoEm) => ({ valor, atualizadoEm });
 
@@ -89,4 +89,10 @@ test("reavaliação: offline com rede vira sincronizando; demais estados ficam",
   assert.equal(estadoAoReavaliarRede(ESTADO.OFFLINE, false), ESTADO.OFFLINE);
   assert.equal(estadoAoReavaliarRede(ESTADO.SINCRONIZADO, true), ESTADO.SINCRONIZADO);
   assert.equal(estadoAoReavaliarRede(ESTADO.ERRO, true), ESTADO.ERRO);
+});
+
+test("falha do listener: offline só com evidência de rede; resto é erro", () => {
+  assert.equal(estadoAoFalharListener("unavailable", true), ESTADO.OFFLINE);
+  assert.equal(estadoAoFalharListener("permission-denied", false), ESTADO.OFFLINE);
+  assert.equal(estadoAoFalharListener("permission-denied", true), ESTADO.ERRO);
 });

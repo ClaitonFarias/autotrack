@@ -14,6 +14,8 @@ const app = initializeApp({
 // indexedDB primeiro; localStorage como alternativa se o iOS standalone negar o IndexedDB
 export const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 
+// Long polling forçado: no iOS standalone o streaming (WebChannel) pode nunca entregar o snapshot do servidor
 export const db = initializeFirestore(app, {
+  experimentalForceLongPolling: true,
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });

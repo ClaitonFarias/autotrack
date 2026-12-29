@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, setDoc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase.js";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, ESTADO } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, estadoAoReavaliarRede, estadoAoFalharListener, ESTADO } from "./sincronizacao.js";
 
 export { ESTADO };
 
@@ -14,6 +14,9 @@ const CHAVE_LOCAL_ANTES_DA_MIGRACAO = "autotrack:localAntesDaMigracao";
 const chavesEmUso = new Set();
 let uidAtual = null;
 let aoMudarEstado = () => {};
+let aoMudarDiagnostico = () => {};
+
+const registrarDiagnostico = (parcial) => aoMudarDiagnostico((atual) => ({ ...atual, ...parcial }));
 
 const lerValorLocal = (chave) => {
   try {
@@ -65,6 +68,11 @@ const iniciarSincronizacao = (uid) => {
   let primeiraVez = localStorage.getItem(CHAVE_UID_SINCRONIZADO) !== uid;
 
   const aoReceberSnapshot = (snapshot) => {
+    registrarDiagnostico({
+      fromCache: snapshot.metadata.fromCache,
+      pendentes: snapshot.metadata.hasPendingWrites,
+      ultimoSnapshotEm: new Date().toLocaleTimeString("pt-BR"),
+    });
     // Cache incompleto parece "nuvem vazia": decidir mescla com ele sobrescreveria a nuvem
     if (snapshot.metadata.fromCache) return aoMudarEstado(estadoSemConfirmacaoDoServidor(navigator.onLine));
 
@@ -85,7 +93,10 @@ const iniciarSincronizacao = (uid) => {
     collection(db, "users", uid, "autotrack"),
     { includeMetadataChanges: true },
     aoReceberSnapshot,
-    () => aoMudarEstado(ESTADO.ERRO)
+    (erro) => {
+      registrarDiagnostico({ erro: `${erro.code}: ${erro.message}` });
+      aoMudarEstado(estadoAoFalharListener(erro.code, navigator.onLine));
+    }
   );
 };
 
@@ -116,9 +127,11 @@ export const useStorage = (key, initial) => {
 export const useConta = () => {
   const [usuario, setUsuario] = useState(null);
   const [estado, setEstado] = useState(ESTADO.LOCAL);
+  const [diagnostico, setDiagnostico] = useState({ build: __BUILD_COMMIT__ });
 
   useEffect(() => {
     aoMudarEstado = setEstado;
+    aoMudarDiagnostico = setDiagnostico;
     let encerrarSincronizacao = () => {};
     const encerrarAuth = onAuthStateChanged(auth, (user) => {
       encerrarSincronizacao();
@@ -152,5 +165,5 @@ export const useConta = () => {
     }
   };
 
-  return { usuario, estado, entrar, sair: () => signOut(auth) };
+  return { usuario, estado, diagnostico, entrar, sair: () => signOut(auth) };
 };

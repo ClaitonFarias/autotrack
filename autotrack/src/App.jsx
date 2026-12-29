@@ -1280,7 +1280,7 @@ const ROTULO_ESTADO = {
 };
 
 const ContaNuvem = ({ conta }) => {
-  const { usuario, estado, entrar, sair } = conta;
+  const { usuario, estado, diagnostico, entrar, sair } = conta;
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
@@ -1297,7 +1297,10 @@ const ContaNuvem = ({ conta }) => {
   if (usuario) return (
     <div className="card">
       <div style={{ fontSize: 14, fontWeight: 500 }}>{usuario.email}</div>
-      <div style={{ fontSize: 12, color: estado === ESTADO.ERRO ? theme.danger : theme.textSecondary, margin: "4px 0 14px" }}>{ROTULO_ESTADO[estado]}</div>
+      <div style={{ fontSize: 12, color: estado === ESTADO.ERRO ? theme.danger : theme.textSecondary, margin: "4px 0 6px" }}>{ROTULO_ESTADO[estado]}</div>
+      <div style={{ fontSize: 10, color: theme.textSecondary, margin: "0 0 14px", lineHeight: 1.5, wordBreak: "break-word" }}>
+        build {diagnostico.build} · onLine {String(navigator.onLine)} · fromCache {String(diagnostico.fromCache ?? "—")} · pendentes {String(diagnostico.pendentes ?? "—")} · último snapshot {diagnostico.ultimoSnapshotEm ?? "nenhum"} · erro {diagnostico.erro ?? "nenhum"}
+      </div>
       <button className="btn" type="button" onClick={sair} style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textSecondary }}>Sair</button>
     </div>
   );
