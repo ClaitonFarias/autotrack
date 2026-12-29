@@ -50,3 +50,18 @@ export const mesclarPorAtualizadoEm = (local, nuvem) => {
 
   return { paraNuvem, paraLocal };
 };
+
+const MENSAGEM_LOGIN_PADRAO = "Não foi possível entrar. Tente novamente.";
+const MENSAGEM_CREDENCIAL_INVALIDA = "E-mail ou senha incorretos.";
+
+const MENSAGENS_LOGIN = {
+  "auth/invalid-credential": MENSAGEM_CREDENCIAL_INVALIDA,
+  "auth/wrong-password": MENSAGEM_CREDENCIAL_INVALIDA,
+  "auth/user-not-found": MENSAGEM_CREDENCIAL_INVALIDA,
+  "auth/invalid-email": "E-mail inválido.",
+  "auth/user-disabled": "Conta desativada.",
+  "auth/too-many-requests": "Muitas tentativas. Tente mais tarde.",
+  "auth/network-request-failed": "Sem conexão. Tente novamente.",
+};
+
+export const mensagemErroLogin = (codigo) => MENSAGENS_LOGIN[codigo] ?? MENSAGEM_LOGIN_PADRAO;

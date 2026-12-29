@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useStorage, useConta, ESTADO } from "./persistencia.js";
 import { calcularConsumoFifo, precoReferenciaDe } from "./consumoFifo.js";
 
 // ─── THEME & GLOBALS ────────────────────────────────────────────────────────
@@ -176,19 +177,6 @@ const buildCss = () => `
     cursor: pointer; color: ${theme.textSecondary}; transition: all .2s; }
   .tab.active { background: ${theme.accentSoft}; color: ${theme.accent}; }
 `;
-
-// ─── LOCAL STORAGE HELPERS ───────────────────────────────────────────────────
-const useStorage = (key, initial) => {
-  const [val, setVal] = useState(() => {
-    try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : initial; } catch { return initial; }
-  });
-  const set = useCallback((v) => {
-    const next = typeof v === "function" ? v(val) : v;
-    setVal(next);
-    localStorage.setItem(key, JSON.stringify(next));
-  }, [key, val]);
-  return [val, set];
-};
 
 const useSystemDark = () => {
   const query = "(prefers-color-scheme: dark)";
@@ -1283,7 +1271,57 @@ const Expenses = ({ expenses, setExpenses, vehicles, currentVehicleId, maintenan
 };
 
 // ─── CONFIGURAÇÕES ────────────────────────────────────────────────────────────
-const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, setMonthBalances, exportData, importData, themeMode, setThemeMode }) => {
+const ROTULO_ESTADO = {
+  [ESTADO.LOCAL]: "Dados só neste aparelho",
+  [ESTADO.SINCRONIZANDO]: "Sincronizando…",
+  [ESTADO.SINCRONIZADO]: "Sincronizado",
+  [ESTADO.OFFLINE]: "Offline — sincroniza ao voltar a rede",
+  [ESTADO.ERRO]: "Erro ao sincronizar",
+};
+
+const ContaNuvem = ({ conta }) => {
+  const { usuario, estado, entrar, sair } = conta;
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [entrando, setEntrando] = useState(false);
+
+  const enviar = async (e) => {
+    e.preventDefault();
+    setErro("");
+    setEntrando(true);
+    try { await entrar(email.trim(), senha); setSenha(""); } catch (falha) { setErro(falha.message); }
+    setEntrando(false);
+  };
+
+  if (usuario) return (
+    <div className="card">
+      <div style={{ fontSize: 14, fontWeight: 500 }}>{usuario.email}</div>
+      <div style={{ fontSize: 12, color: estado === ESTADO.ERRO ? theme.danger : theme.textSecondary, margin: "4px 0 14px" }}>{ROTULO_ESTADO[estado]}</div>
+      <button className="btn" type="button" onClick={sair} style={{ background: theme.card, border: `1px solid ${theme.border}`, color: theme.textSecondary }}>Sair</button>
+    </div>
+  );
+
+  return (
+    <form className="card" onSubmit={enviar}>
+      <div style={{ fontSize: 13, color: theme.textSecondary, marginBottom: 14, lineHeight: 1.5 }}>
+        Entre para sincronizar seus dados entre aparelhos. Sem login, tudo fica só neste aparelho.
+      </div>
+      <div className="form-group">
+        <label className="form-label">E-mail</label>
+        <input className="form-input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}/>
+      </div>
+      <div className="form-group">
+        <label className="form-label">Senha</label>
+        <input className="form-input" type="password" autoComplete="current-password" value={senha} onChange={e => setSenha(e.target.value)}/>
+      </div>
+      {erro && <div style={{ color: theme.danger, fontSize: 13, marginBottom: 12 }}>{erro}</div>}
+      <button className="btn btn-primary" type="submit" disabled={entrando || !email || !senha}>{entrando ? "Entrando…" : "Entrar"}</button>
+    </form>
+  );
+};
+
+const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, setMonthBalances, exportData, importData, themeMode, setThemeMode, conta }) => {
   const [modalVehicle, setModalVehicle] = useState(false);
   const [editVehicle, setEditVehicle] = useState(null);
   const [form, setForm] = useState({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "", lotesDesde: "" });
@@ -1362,6 +1400,9 @@ const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId
             </div>
           </div>
         ))}
+
+        <div className="section-title" style={{ marginTop: 24 }}>Conta</div>
+        <ContaNuvem conta={conta}/>
 
         <div className="section-title" style={{ marginTop: 24 }}>Backup</div>
         <div className="card">
@@ -1442,6 +1483,7 @@ export default function App() {
   const [expenses, setExpenses] = useStorage("expenses", []);
   const [monthBalances, setMonthBalances] = useStorage("monthBalances", {});
   const [themeMode, setThemeMode] = useStorage("themeMode", "auto");
+  const conta = useConta();
   const systemDark = useSystemDark();
   const resolvedTheme = themeMode === "auto" ? (systemDark ? "dark" : "light") : themeMode;
   Object.assign(theme, palettes[resolvedTheme]);
@@ -1508,7 +1550,7 @@ export default function App() {
     { key: "expenses", icon: "wallet", label: "Despesas" },
   ];
 
-  const props = { vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, trips, setTrips, fuels, setFuels, maintenances, setMaintenances, alerts, setAlerts, expenses, setExpenses, setTab, monthBalances, setMonthBalances, exportData, importData, themeMode, setThemeMode };
+  const props = { vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, trips, setTrips, fuels, setFuels, maintenances, setMaintenances, alerts, setAlerts, expenses, setExpenses, setTab, monthBalances, setMonthBalances, exportData, importData, themeMode, setThemeMode, conta };
 
   return (
     <>

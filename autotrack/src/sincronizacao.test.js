@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin } from "./sincronizacao.js";
 
 const doc = (valor, atualizadoEm) => ({ valor, atualizadoEm });
 
@@ -72,4 +72,9 @@ test("mescla: chave existente só de um lado é copiada para o outro", () => {
 test("mescla: local sem atualizadoEm perde para a nuvem", () => {
   const resultado = mesclarPorAtualizadoEm({ k: doc([1], undefined) }, { k: doc([2], 1) });
   assert.deepEqual(resultado.paraLocal, { k: doc([2], 1) });
+});
+
+test("mensagem de login: código conhecido e desconhecido", () => {
+  assert.equal(mensagemErroLogin("auth/invalid-credential"), "E-mail ou senha incorretos.");
+  assert.equal(mensagemErroLogin("auth/qualquer-outro"), "Não foi possível entrar. Tente novamente.");
 });
