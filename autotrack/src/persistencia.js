@@ -2,14 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { collection, doc, setDoc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "./firebase.js";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, ESTADO } from "./sincronizacao.js";
+
+export { ESTADO };
 
 const EVENTO_LOCAL_ALTERADO = "autotrack:local-alterado";
 const SUFIXO_ATUALIZADO_EM = ":atualizadoEm";
 const CHAVE_UID_SINCRONIZADO = "autotrack:uidSincronizado";
 const CHAVE_LOCAL_ANTES_DA_MIGRACAO = "autotrack:localAntesDaMigracao";
-
-export const ESTADO = { LOCAL: "local", SINCRONIZANDO: "sincronizando", SINCRONIZADO: "sincronizado", OFFLINE: "offline", ERRO: "erro" };
 
 const chavesEmUso = new Set();
 let uidAtual = null;
@@ -66,7 +66,7 @@ const iniciarSincronizacao = (uid) => {
 
   const aoReceberSnapshot = (snapshot) => {
     // Cache incompleto parece "nuvem vazia": decidir mescla com ele sobrescreveria a nuvem
-    if (snapshot.metadata.fromCache) return aoMudarEstado(ESTADO.OFFLINE);
+    if (snapshot.metadata.fromCache) return aoMudarEstado(estadoSemConfirmacaoDoServidor(navigator.onLine));
 
     const nuvem = Object.fromEntries(snapshot.docs.map((d) => [d.id, d.data()]));
     const local = lerEstadoLocal();
@@ -80,7 +80,13 @@ const iniciarSincronizacao = (uid) => {
     aoMudarEstado(ESTADO.SINCRONIZADO);
   };
 
-  return onSnapshot(collection(db, "users", uid, "autotrack"), aoReceberSnapshot, () => aoMudarEstado(ESTADO.ERRO));
+  // Sem includeMetadataChanges, o SDK não emite evento quando só fromCache passa de true para false
+  return onSnapshot(
+    collection(db, "users", uid, "autotrack"),
+    { includeMetadataChanges: true },
+    aoReceberSnapshot,
+    () => aoMudarEstado(ESTADO.ERRO)
+  );
 };
 
 export const useStorage = (key, initial) => {
@@ -123,7 +129,9 @@ export const useConta = () => {
       setEstado(ESTADO.SINCRONIZANDO);
       encerrarSincronizacao = iniciarSincronizacao(user.uid);
     });
-    return () => { encerrarSincronizacao(); encerrarAuth(); };
+    const aoPerderRede = () => uidAtual && setEstado(ESTADO.OFFLINE);
+    window.addEventListener("offline", aoPerderRede);
+    return () => { window.removeEventListener("offline", aoPerderRede); encerrarSincronizacao(); encerrarAuth(); };
   }, []);
 
   const entrar = async (email, senha) => {

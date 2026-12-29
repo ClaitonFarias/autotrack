@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin } from "./sincronizacao.js";
+import { migrarPrimeiroLogin, mesclarPorAtualizadoEm, mensagemErroLogin, estadoSemConfirmacaoDoServidor, ESTADO } from "./sincronizacao.js";
 
 const doc = (valor, atualizadoEm) => ({ valor, atualizadoEm });
 
@@ -77,4 +77,9 @@ test("mescla: local sem atualizadoEm perde para a nuvem", () => {
 test("mensagem de login: código conhecido e desconhecido", () => {
   assert.equal(mensagemErroLogin("auth/invalid-credential"), "E-mail ou senha incorretos.");
   assert.equal(mensagemErroLogin("auth/qualquer-outro"), "Não foi possível entrar. Tente novamente.");
+});
+
+test("estado sem confirmação do servidor: com rede aguarda, sem rede é offline", () => {
+  assert.equal(estadoSemConfirmacaoDoServidor(true), ESTADO.SINCRONIZANDO);
+  assert.equal(estadoSemConfirmacaoDoServidor(false), ESTADO.OFFLINE);
 });

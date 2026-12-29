@@ -65,3 +65,8 @@ const MENSAGENS_LOGIN = {
 };
 
 export const mensagemErroLogin = (codigo) => MENSAGENS_LOGIN[codigo] ?? MENSAGEM_LOGIN_PADRAO;
+
+export const ESTADO = { LOCAL: "local", SINCRONIZANDO: "sincronizando", SINCRONIZADO: "sincronizado", OFFLINE: "offline", ERRO: "erro" };
+
+// Snapshot só do cache não prova falta de rede: com rede, o servidor ainda vai confirmar
+export const estadoSemConfirmacaoDoServidor = (online) => (online ? ESTADO.SINCRONIZANDO : ESTADO.OFFLINE);
