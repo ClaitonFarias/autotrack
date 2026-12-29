@@ -500,11 +500,8 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
             )}
             <div style={{ gridColumn: lotesAtivo ? "auto" : "1 / -1" }}>
               <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 2 }}>{isClosed ? "Saldo confirmado" : "Saldo do mês"}</div>
-              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-                <span style={{ fontFamily: "'DM Mono', monospace", fontSize: 22, fontWeight: 700, color: balanceColor }}>
-                  {displayBalance >= 0 ? "+" : ""}{fmt.brl(displayBalance)}
-                </span>
-                <span style={{ fontSize: 16 }}>{displayBalance >= 0 ? "✅" : "🔴"}</span>
+              <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 22, fontWeight: 700, color: balanceColor }}>
+                {displayBalance >= 0 ? "+" : ""}{fmt.brl(displayBalance)}
               </div>
             </div>
           </div>
