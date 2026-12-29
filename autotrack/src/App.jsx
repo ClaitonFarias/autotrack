@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { calcularConsumoFifo, precoReferenciaDe } from "./consumoFifo.js";
 
 // ─── THEME & GLOBALS ────────────────────────────────────────────────────────
 const palettes = {
@@ -222,6 +223,35 @@ const maisRecentesPrimeiro = (lista) =>
 
 const MEDIA_PADRAO_KM_L = 11;
 
+// Comparação de texto: qualquer dia do mês é <= "AAAA-MM-31"
+const FIM_DO_MES = "-31";
+
+const mesAnterior = (mes) => {
+  const [ano, numeroMes] = mes.split("-").map(Number);
+  return new Date(Date.UTC(ano, numeroMes - 2, 1)).toISOString().slice(0, 7);
+};
+
+// Controle por lotes ativo só a partir do mês configurado no veículo (campo vazio = método antigo)
+const lotesAtivosEm = (vehicle, mes) => !!vehicle?.lotesDesde && mes >= fmt.monthKey(vehicle.lotesDesde);
+
+// O saldo inicial é o saldo confirmado do mês anterior ao início; sem ele, o saldo inicial do veículo
+const calcularConsumoLotes = ({ vehicle, trips, fuels, monthBalances, ate }) => {
+  const doVeiculo = (lista) => lista.filter(item => item.vehicleId === vehicle.id);
+  const abastecimentos = doVeiculo(fuels);
+  const chaveSaldoInicial = `${vehicle.id}_${mesAnterior(fmt.monthKey(vehicle.lotesDesde))}`;
+  return calcularConsumoFifo({
+    percursos: doVeiculo(trips),
+    abastecimentos,
+    dataInicio: vehicle.lotesDesde,
+    saldoInicialReais: monthBalances[chaveSaldoInicial]?.balance ?? vehicle.initialBalance ?? 0,
+    precoReferencia: precoReferenciaDe(abastecimentos, vehicle.lotesDesde),
+    mediaDoMes: (mes) => monthBalances[`${vehicle.id}_${mes}`]?.avgKmL || vehicle.avgKmL || MEDIA_PADRAO_KM_L,
+    ate,
+  });
+};
+
+const formatarLitros = (litros) => `${litros.toFixed(2).replace(".", ",")} L`;
+
 // Aceita vírgula ou ponto, 1 casa decimal. Inválido retorna 0.
 const parseKmL = (texto) => {
   const valor = parseFloat(String(texto ?? "").replace(",", "."));
@@ -328,7 +358,11 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
   // Percurso com média própria usa ela; senão a do veículo
   const estimatedLiters = monthTrips.reduce((a, t) => a + (t.kmFinal - t.kmInitial) / (t.avgKmL || vehicleAvgKmL), 0);
   const avgKmL = estimatedLiters > 0 ? totalKm / estimatedLiters : vehicleAvgKmL;
-  const estimatedCost = estimatedLiters * lastPricePerLiter;
+  const lotesAtivo = lotesAtivosEm(vehicle, month);
+  const lotesMes = lotesAtivo ? calcularConsumoLotes({ vehicle, trips, fuels, monthBalances, ate: month + FIM_DO_MES }) : null;
+  const estimatedCost = lotesAtivo
+    ? monthTrips.reduce((a, t) => a + (lotesMes.porPercurso[t.id]?.custo || 0), 0)
+    : estimatedLiters * lastPricePerLiter;
 
   // Saldo mês anterior
   const prevMonthKey = (() => {
@@ -337,12 +371,15 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
   })();
   const balKey = `${currentVehicleId}_${month}`;
   const prevBalKey = prevMonthKey ? `${currentVehicleId}_${prevMonthKey}` : null;
-  const prevBalance = prevBalKey && monthBalances[prevBalKey]
+  const saldoAnteriorLegado = prevBalKey && monthBalances[prevBalKey]
     ? monthBalances[prevBalKey].balance
     : (vehicle?.initialBalance ?? 0);
+  const prevBalance = lotesAtivo
+    ? calcularConsumoLotes({ vehicle, trips, fuels, monthBalances, ate: mesAnterior(month) + FIM_DO_MES }).saldoReais
+    : saldoAnteriorLegado;
 
-  // Saldo = abastecido + saldo anterior - custo estimado
-  const calculatedBalance = totalFuelCost + prevBalance - estimatedCost;
+  // Saldo = abastecido + saldo anterior - custo estimado (com lotes: valor dos lotes restantes menos a dívida)
+  const calculatedBalance = lotesAtivo ? lotesMes.saldoReais : totalFuelCost + prevBalance - estimatedCost;
   const isCurrentMonth = month === fmt.nowMonth();
   const isClosed = monthBalances[balKey]?.confirmed;
   const confirmedBalance = isClosed ? monthBalances[balKey].balance : null;
@@ -356,7 +393,8 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
   const openClose = () => { setEditBalance(calculatedBalance.toFixed(2).replace(".", ",")); setCloseModal(true); };
 
   const confirmClose = () => {
-    const val = parseFloat(editBalance.replace(",", "."));
+    // Com lotes o saldo não é editável: o fechamento só congela o valor calculado
+    const val = lotesAtivo ? NaN : parseFloat(editBalance.replace(",", "."));
     setMonthBalances(prev => ({ ...prev, [balKey]: { confirmed: true, balance: isNaN(val) ? calculatedBalance : val, avgKmL: vehicleAvgKmL } }));
     setCloseModal(false);
   };
@@ -452,6 +490,14 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
               <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Saldo anterior</div>
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: prevBalance >= 0 ? theme.success : theme.danger }}>{fmt.brl(prevBalance)}</div>
             </div>
+            {lotesAtivo && (
+              <div style={{ gridColumn: "1 / -1" }}>
+                <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Saldo em litros</div>
+                <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: lotesMes.litrosDivida > 0 ? theme.danger : theme.success }}>
+                  {lotesMes.litrosDivida > 0 ? `Devo ${formatarLitros(lotesMes.litrosDivida)}` : formatarLitros(lotesMes.litrosSaldo)}
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -542,17 +588,25 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
               </div>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Saldo a carregar para o próximo mês</label>
-              <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>Calculado: {calculatedBalance >= 0 ? "+" : ""}{fmt.brl(calculatedBalance)} — ajuste se precisar</div>
-              <input
-                className="form-input"
-                inputMode="decimal"
-                value={editBalance}
-                onChange={e => setEditBalance(e.target.value)}
-                style={{ fontFamily: "'DM Mono', monospace", fontSize: 18 }}
-              />
-            </div>
+            {lotesAtivo ? (
+              <div className="form-group">
+                <label className="form-label">Saldo no fim do mês</label>
+                <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 18 }}>{calculatedBalance >= 0 ? "+" : ""}{fmt.brl(calculatedBalance)}</div>
+                <div style={{ fontSize: 12, color: theme.textMuted, marginTop: 6 }}>Calculado pelos lotes; o próximo mês continua dele.</div>
+              </div>
+            ) : (
+              <div className="form-group">
+                <label className="form-label">Saldo a carregar para o próximo mês</label>
+                <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 8 }}>Calculado: {calculatedBalance >= 0 ? "+" : ""}{fmt.brl(calculatedBalance)} — ajuste se precisar</div>
+                <input
+                  className="form-input"
+                  inputMode="decimal"
+                  value={editBalance}
+                  onChange={e => setEditBalance(e.target.value)}
+                  style={{ fontFamily: "'DM Mono', monospace", fontSize: 18 }}
+                />
+              </div>
+            )}
 
             <button className="btn btn-primary" onClick={confirmClose}>Confirmar e fechar mês</button>
             <button className="btn btn-ghost" onClick={() => setCloseModal(false)}>Cancelar</button>
@@ -564,7 +618,7 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
 };
 
 // ─── PERCURSOS ───────────────────────────────────────────────────────────────
-const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => {
+const Trips = ({ trips, setTrips, fuels, monthBalances, vehicles, setVehicles, currentVehicleId }) => {
   const [modal, setModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ date: fmt.today(), kmInitial: "", kmFinal: "", destination: "", avgKmL: "" });
@@ -576,6 +630,13 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
 
   const monthTrips = maisRecentesPrimeiro(trips.filter(t => t.vehicleId === currentVehicleId && fmt.monthKey(t.date) === month));
   const totalKm = monthTrips.reduce((a, t) => a + (t.kmFinal - t.kmInitial), 0);
+
+  const consumoPorPercurso = lotesAtivosEm(vehicle, month)
+    ? calcularConsumoLotes({ vehicle, trips, fuels, monthBalances, ate: month + FIM_DO_MES }).porPercurso
+    : null;
+  const consumoDoMes = monthTrips.map(t => consumoPorPercurso?.[t.id]).filter(Boolean);
+  const litrosDoMes = consumoDoMes.reduce((a, c) => a + c.litros, 0);
+  const custoDoMes = consumoDoMes.reduce((a, c) => a + c.custo, 0);
 
   const openNew = () => { setEditingId(null); setForm({ date: fmt.today(), kmInitial: "", kmFinal: "", destination: "", avgKmL: "" }); setModal(true); };
   const openEdit = (t) => { setEditingId(t.id); setForm({ date: t.date, kmInitial: String(t.kmInitial), kmFinal: String(t.kmFinal), destination: t.destination || "", avgKmL: t.avgKmL ? String(t.avgKmL).replace(".", ",") : "" }); setModal(true); };
@@ -629,6 +690,19 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
           <button className="month-btn" onClick={() => { const i = allMonths.indexOf(month); if (i > 0) setMonth(allMonths[i - 1]); }}><Icon name="chevRight" size={16}/></button>
         </div>
 
+        {consumoPorPercurso && monthTrips.length > 0 && (
+          <div className="metric-grid" style={{ marginBottom: 16 }}>
+            <div className="metric-card">
+              <div className="metric-label">Litros consumidos</div>
+              <div className="metric-value">{formatarLitros(litrosDoMes)}</div>
+            </div>
+            <div className="metric-card">
+              <div className="metric-label">Custo</div>
+              <div className="metric-value warning">{fmt.brl(custoDoMes)}</div>
+            </div>
+          </div>
+        )}
+
         {monthTrips.length === 0 ? (
           <div className="empty"><div className="empty-icon">🗺️</div><div className="empty-text">Nenhum percurso em {fmt.monthLabel(month)}.<br/>Toque no + para adicionar.</div></div>
         ) : monthTrips.map(t => (
@@ -640,6 +714,11 @@ const Trips = ({ trips, setTrips, vehicles, setVehicles, currentVehicleId }) => 
             </div>
             <div className="list-right">
               <div className="list-value" style={{ color: theme.accent }}>{fmt.km(t.kmFinal - t.kmInitial)}</div>
+              {consumoPorPercurso?.[t.id] && (
+                <div style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
+                  {formatarLitros(consumoPorPercurso[t.id].litros)} · {consumoPorPercurso[t.id].provisorio ? "~" : ""}{fmt.brl(consumoPorPercurso[t.id].custo)}
+                </div>
+              )}
               <div style={{ display: "flex", gap: 10, marginTop: 4, justifyContent: "flex-end" }}>
                 <span style={{ cursor: "pointer", color: theme.accent }} onClick={() => openEdit(t)}><Icon name="edit" size={14}/></span>
                 <span style={{ cursor: "pointer", color: theme.danger }} onClick={() => remove(t.id)}><Icon name="trash" size={14}/></span>
@@ -1211,10 +1290,10 @@ const Expenses = ({ expenses, setExpenses, vehicles, currentVehicleId, maintenan
 const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId, setMonthBalances, exportData, importData, themeMode, setThemeMode }) => {
   const [modalVehicle, setModalVehicle] = useState(false);
   const [editVehicle, setEditVehicle] = useState(null);
-  const [form, setForm] = useState({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "" });
+  const [form, setForm] = useState({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "", lotesDesde: "" });
 
-  const openNew = () => { setEditVehicle(null); setForm({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "" }); setModalVehicle(true); };
-  const openEdit = (v) => { setEditVehicle(v); setForm({ name: v.name, model: v.model || "", year: v.year || "", currentKm: v.currentKm || "", avgKmL: String(v.avgKmL || MEDIA_PADRAO_KM_L).replace(".", ","), initialBalance: v.initialBalance ?? "" }); setModalVehicle(true); };
+  const openNew = () => { setEditVehicle(null); setForm({ name: "", model: "", year: "", currentKm: "", avgKmL: "11", initialBalance: "", lotesDesde: "" }); setModalVehicle(true); };
+  const openEdit = (v) => { setEditVehicle(v); setForm({ name: v.name, model: v.model || "", year: v.year || "", currentKm: v.currentKm || "", avgKmL: String(v.avgKmL || MEDIA_PADRAO_KM_L).replace(".", ","), initialBalance: v.initialBalance ?? "", lotesDesde: v.lotesDesde || "" }); setModalVehicle(true); };
 
   // Meses fechados antes desta regra não têm média gravada: grava a anterior à edição
   const congelarMediaMesesFechados = (vehicleId, mediaAtual) => {
@@ -1340,6 +1419,11 @@ const Settings = ({ vehicles, setVehicles, currentVehicleId, setCurrentVehicleId
                 <div className={`chip ${+form.initialBalance >= 0 ? "active" : ""}`} onClick={() => setForm(p => ({ ...p, initialBalance: Math.abs(+p.initialBalance) }))}>Positivo (sobrou)</div>
                 <div className={`chip ${+form.initialBalance < 0 ? "active" : ""}`} onClick={() => setForm(p => ({ ...p, initialBalance: -Math.abs(+p.initialBalance) }))}>Negativo (deve)</div>
               </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Custo por lotes a partir de</label>
+              <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 6 }}>Use o dia 1 de um mês. O saldo inicial é o saldo confirmado do mês anterior. Vazio = cálculo pelo último preço.</div>
+              <input className="form-input" type="date" value={form.lotesDesde} onChange={e => setForm(p => ({ ...p, lotesDesde: e.target.value }))}/>
             </div>
             <button className="btn btn-primary" onClick={saveVehicle}>{editVehicle ? "Salvar" : "Adicionar"}</button>
             <button className="btn btn-ghost" onClick={() => setModalVehicle(false)}>Cancelar</button>
