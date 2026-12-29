@@ -206,7 +206,7 @@ const useSystemDark = () => {
 const fmt = {
   km: (v) => `${Math.round(Number(v || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km`,
   kmNum: (v) => Math.round(Number(v || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."),
-  brl: (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
+  brl: (v) => `R$ ${Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   date: (d) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
   monthKey: (d) => d.slice(0, 7),
   monthLabel: (k) => { const [y, m] = k.split("-"); const months = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"]; return `${months[+m - 1]} ${y}`; },
@@ -491,23 +491,22 @@ const Dashboard = ({ vehicles, currentVehicleId, trips, fuels, alerts, expenses,
               <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: prevBalance >= 0 ? theme.success : theme.danger }}>{fmt.brl(prevBalance)}</div>
             </div>
             {lotesAtivo && (
-              <div style={{ gridColumn: "1 / -1" }}>
+              <div>
                 <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 3 }}>Saldo em litros</div>
                 <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 16, fontWeight: 500, color: lotesMes.litrosDivida > 0 ? theme.danger : theme.success }}>
                   {lotesMes.litrosDivida > 0 ? `Devo ${formatarLitros(lotesMes.litrosDivida)}` : formatarLitros(lotesMes.litrosSaldo)}
                 </div>
               </div>
             )}
-          </div>
-
-          <div style={{ borderTop: `1px solid ${theme.border}`, paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
+            <div style={{ gridColumn: lotesAtivo ? "auto" : "1 / -1" }}>
               <div style={{ fontSize: 12, color: theme.textSecondary, marginBottom: 2 }}>{isClosed ? "Saldo confirmado" : "Saldo do mês"}</div>
-              <div style={{ fontFamily: "'DM Mono', monospace", fontSize: 22, fontWeight: 700, color: balanceColor }}>
-                {displayBalance >= 0 ? "+" : ""}{fmt.brl(displayBalance)}
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                <span style={{ fontFamily: "'DM Mono', monospace", fontSize: 22, fontWeight: 700, color: balanceColor }}>
+                  {displayBalance >= 0 ? "+" : ""}{fmt.brl(displayBalance)}
+                </span>
+                <span style={{ fontSize: 16 }}>{displayBalance >= 0 ? "✅" : "🔴"}</span>
               </div>
             </div>
-            <div style={{ fontSize: 20 }}>{displayBalance >= 0 ? "✅" : "🔴"}</div>
           </div>
         </div>
 
